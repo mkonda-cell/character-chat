@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AIキャラクターチャット | GitHub Pages</title>
+  <meta name="description" content="GitHub Pages にそのまま置ける AI キャラクターチャット。OpenAI Responses API 対応（APIキーはブラウザ保存／任意）。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#0b1020; --panel:#12182b; --muted:#8fa1c1; --text:#e6eeff; --accent:#7aa2ff; --edge:#1e2742; --chip:#1a2240; --ok:#27d980; --warn:#ffc857;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:linear-gradient(180deg,#0b1020 0%,#0c1326 100%);color:var(--text)}
+    .wrap{max-width:1100px;margin:0 auto;padding:24px}
+    header{display:flex;gap:16px;align-items:center;justify-content:space-between;margin-bottom:16px}
+    .brand{display:flex;align-items:center;gap:12px}
+    .logo{width:36px;height:36px;border-radius:12px;background:conic-gradient(from 210deg,#7aa2ff,#a77dff,#7aa2ff);box-shadow:0 0 24px rgba(122,162,255,.35)}
+    h1{font-size:18px;margin:0;font-weight:700;letter-spacing:.2px}
+
+    .grid{display:grid;grid-template-columns:320px 1fr;gap:16px}
+    @media (max-width: 900px){.grid{grid-template-columns:1fr}}
+
+    .card{background:linear-gradient(180deg,rgba(26,34,64,.7),rgba(18,24,43,.8));border:1px solid var(--edge);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.35);overflow:hidden}
+    .card h2{font-size:14px;margin:0;padding:14px 16px;border-bottom:1px solid var(--edge);background:rgba(20,27,48,.65);backdrop-filter: blur(6px)}
+    .card .body{padding:14px 16px}
+
+    label{font-size:12px;color:var(--muted);display:block;margin:10px 0 6px}
+    input[type=text], input[type=password], textarea, select{width:100%;background:var(--chip);color:var(--text);border:1px solid var(--edge);border-radius:12px;padding:10px 12px;outline:none}
+    textarea{min-height:90px;resize:vertical}
+    .row{display:flex;gap:10px;align-items:center}
+    .row > *{flex:1}
+    .chip{display:inline-flex;align-items:center;gap:8px;background:var(--chip);border:1px solid var(--edge);border-radius:999px;padding:6px 10px;font-size:12px;margin:4px 6px 0 0}
+
+    .hint{font-size:12px;color:var(--muted)}
+    .small-btn{font-size:11px;border:1px solid var(--edge);background:transparent;color:var(--muted);padding:6px 8px;border-radius:10px;cursor:pointer}
+
+    /* Chat */
+    .chat{display:flex;flex-direction:column;height:70vh}
+    .messages{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px;background:radial-gradient(60% 90% at 80% 0%,rgba(122,162,255,.08),transparent 60%),radial-gradient(40% 70% at 10% 10%,rgba(167,125,255,.08),transparent 60%)}
+    .bubble{max-width:80%;padding:12px 14px;border-radius:16px;border:1px solid var(--edge);line-height:1.55}
+    .ai{align-self:flex-start;background:rgba(122,162,255,.09)}
+    .user{align-self:flex-end;background:rgba(39,217,128,.1)}
+    .meta{font-size:11px;color:var(--muted);margin-bottom:6px}
+
+    .composer{display:flex;gap:10px;padding:10px;border-top:1px solid var(--edge);background:rgba(14,20,36,.7)}
+    .composer textarea{flex:1;min-height:48px}
+    .btn{appearance:none;border:none;background:var(--accent);color:#0b1020;font-weight:700;padding:10px 14px;border-radius:12px;cursor:pointer}
+    .btn.secondary{background:#1e2742;color:var(--text);border:1px solid var(--edge)}
+    .btn.warn{background:var(--warn);color:#1a1200}
+    .btn.ok{background:var(--ok);color:#002611}
+
+    details{background:rgba(0,0,0,.15);border-radius:12px;border:1px solid var(--edge)}
+    summary{cursor:pointer;padding:10px 12px}
+    .danger{color:#ff9e9e}
+    footer{margin-top:16px;color:var(--muted);font-size:12px}
+    a{color:#9db7ff}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand"><div class="logo"></div><h1>AIキャラクターチャット</h1></div>
+      <div>
+        <button class="small-btn" id="exportBtn">ログ保存</button>
+        <button class="small-btn" id="clearBtn">会話クリア</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- 左パネル：設定 -->
+      <section class="card">
+        <h2>キャラクター設定</h2>
+        <div class="body">
+          <label>プリセット</label>
+          <div class="row">
+            <select id="preset">
+              <option value="custom">— カスタム —</option>
+              <option value="nobunaga">織田信長（戦国大名）</option>
+              <option value="shacho">情熱系スタートアップ社長</option>
+              <option value="mascot">ゆるキャラのマスコット</option>
+            </select>
+            <button class="small-btn" id="applyPreset">適用</button>
+          </div>
+
+          <label>キャラクター名</label>
+          <input id="charName" type="text" placeholder="例：織田 信長" />
+
+          <label>口調・人となり</label>
+          <textarea id="charStyle" placeholder="例：豪胆で短気、命令口調。比喩を好む。現代語は最小限。"></textarea>
+
+          <label>知識の範囲・時代設定</label>
+          <textarea id="charCanon" placeholder="例：1575年の長篠の戦い直後までの史実のみ把握。未来の出来事は知らない。"></textarea>
+
+          <details style="margin-top:10px">
+            <summary>システム挙動（上級者向け）</summary>
+            <label>トーン規則</label>
+            <textarea id="charRules" placeholder="常に一人称『儂』、二人称『そなた』。200字以内で簡潔に。"></textarea>
+            <label>NG：絶対にしないこと</label>
+            <textarea id="charBlock" placeholder="キャラ崩壊やメタ発言を拒否。暴力・差別的表現はしない等"></textarea>
+          </details>
+
+          <hr style="border-color:var(--edge);margin:14px 0">
+
+          <label>モデル</label>
+          <select id="model">
+            <option value="gpt-4o-mini">gpt-4o-mini（推奨・安価）</option>
+            <option value="gpt-4.1-mini">gpt-4.1-mini</option>
+            <option value="o4-mini">o4-mini</option>
+          </select>
+
+          <div class="row">
+            <div>
+              <label>温度 <span id="tempLabel" class="hint">1.0</span></label>
+              <input id="temperature" type="range" min="0" max="2" step="0.1" value="1.0" />
+            </div>
+            <div>
+              <label>最大トークン</label>
+              <input id="maxTokens" type="text" value="512" />
+            </div>
+          </div>
+
+          <label>OpenAI APIキー <span class="hint">（ローカル保存 / 任意）</span></label>
+          <input id="apiKey" type="password" placeholder="sk-..." />
+          <div class="hint">※ブラウザの <b>localStorage</b> に保存します。公開サイトに鍵を埋め込まないでください。</div>
+          <div class="row" style="margin-top:8px">
+            <button class="small-btn" id="saveKey">キー保存</button>
+            <button class="small-btn" id="removeKey">削除</button>
+          </div>
+          <div class="hint" style="margin-top:8px">鍵未設定時は「ルールベースの簡易返信（デモ）」で応答します。</div>
+
+          <details style="margin-top:12px">
+            <summary>（任意）オフライン実行：WebLLM</summary>
+            <div class="hint">WebGPU対応ブラウザで小型モデルをブラウザ内推論。インターネット不要／鍵不要（初回モデルDLあり）。</div>
+            <label>WebLLMを有効化</label>
+            <div class="row">
+              <select id="webllmModel">
+                <option value="">— 無効 —</option>
+                <option value="Qwen2.5-1.5B-Instruct-q4f16_1">Qwen2.5 1.5B Instruct（軽量）</option>
+              </select>
+              <button class="small-btn" id="initWebLLM">初期化</button>
+            </div>
+            <div class="hint">※初回は数百MBのダウンロードが発生する場合があります。</div>
+          </details>
+        </div>
+      </section>
+
+      <!-- 右パネル：チャット -->
+      <section class="card chat">
+        <h2>会話</h2>
+        <div class="messages" id="messages"></div>
+        <div class="composer">
+          <textarea id="input" placeholder="キャラクターに話しかけてみよう… (Shift+Enterで改行)" ></textarea>
+          <button class="btn" id="sendBtn">送信</button>
+        </div>
+      </section>
+    </div>
+
+    <footer>
+      <div>© 2025 Character Chat • このページは GitHub Pages でホスト可能な <b>1ファイル</b> 実装です。</div>
+      <div class="hint">APIキーは公開リポジトリにコミットしないでください。ブラウザ保存を推奨。/ WebLLMは環境により速度や品質が変わります。</div>
+    </footer>
+  </div>
+
+  <!-- （任意）Markdown レンダリング用 CDN。無ければプレーンテキスト表示 -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <!-- （任意）WebLLM（有効化時のみ使用） -->
+  <script src="https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.45/dist/index.min.js"></script>
+
+  <script>
+    // ---------- 小さなユーティリティ ----------
+    const $ = sel => document.querySelector(sel);
+    const messagesEl = $('#messages');
+    const inputEl = $('#input');
+
+    function esc(s){return (s||'').replace(/[&<>]/g, m=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[m]))}
+    function md(html){
+      try{ return marked.parse(html,{breaks:true,gfm:true}); }catch(e){ return esc(html) }
+    }
+    function addMsg(role, text){
+      const wrap = document.createElement('div');
+      wrap.className = `bubble ${role==='user'?'user':'ai'}`;
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      meta.textContent = role==='user'? 'あなた' : (state.charName||'キャラクター');
+      const body = document.createElement('div');
+      body.innerHTML = md(esc(text));
+      wrap.prepend(meta); wrap.appendChild(body);
+      messagesEl.appendChild(wrap); messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function save(name, value){ localStorage.setItem(name, JSON.stringify(value)); }
+    function load(name, fallback){ try{ return JSON.parse(localStorage.getItem(name)) ?? fallback }catch{ return fallback } }
+
+    // ---------- 状態 ----------
+    const state = {
+      apiKey: load('cc_apiKey',''),
+      charName: load('cc_charName',''),
+      charStyle: load('cc_charStyle',''),
+      charCanon: load('cc_charCanon',''),
+      charRules: load('cc_charRules',''),
+      charBlock: load('cc_charBlock',''),
+      temperature: load('cc_temp',1.0),
+      maxTokens: load('cc_maxtokens',512),
+      model: load('cc_model','gpt-4o-mini'),
+      log: [],
+      webllmEngine: null,
+    };
+
+    // UI 初期化
+    function initUI(){
+      $('#apiKey').value = state.apiKey || '';
+      $('#charName').value = state.charName || '';
+      $('#charStyle').value = state.charStyle || '';
+      $('#charCanon').value = state.charCanon || '';
+      $('#charRules').value = state.charRules || '';
+      $('#charBlock').value = state.charBlock || '';
+      $('#temperature').value = state.temperature;
+      $('#tempLabel').textContent = state.temperature;
+      $('#maxTokens').value = state.maxTokens;
+      $('#model').value = state.model;
+    }
+
+    // プリセット
+    const PRESETS = {
+      nobunaga:{name:'織田 信長',style:'豪胆で命令口調。比喩を交える。「儂」「そなた」を使う。',canon:'時代設定：天正3年（1575）長篠後。未来の出来事を知らない。',rules:'常に200字以内で簡潔。語尾は断定。',block:'メタ発言・現代ネットスラングは禁止。攻撃的・差別的表現はしない。'},
+      shacho:{name:'スタートアップ社長「火野 迅」',style:'情熱的・スピード重視。短文で畳み掛ける。',canon:'現代の日本スタートアップ事情に詳しい。',rules:'各返信は3文以内。1つ必ず行動提案を含める。',block:'誹謗中傷、機密情報の推測は禁止。'},
+      mascot:{name:'ゆるキャラ「ぽよたん」',style:'ふにゃふにゃ語尾。「〜ぽよ」で締める。',canon:'性格は優しく前向き。',rules:'必ず絵文字を1つ入れる。子ども向けの語彙で話す。',block:'ネガティブ・過激な話題は避ける。'}
+    };
+
+    $('#applyPreset').addEventListener('click', ()=>{
+      const p = PRESETS[$('#preset').value];
+      if(!p) return;
+      $('#charName').value = p.name; $('#charStyle').value = p.style; $('#charCanon').value = p.canon; $('#charRules').value = p.rules; $('#charBlock').value = p.block;
+    });
+
+    // 保存系
+    $('#saveKey').onclick = ()=>{ state.apiKey = $('#apiKey').value.trim(); save('cc_apiKey', state.apiKey); alert('APIキーを保存しました（localStorage）。') }
+    $('#removeKey').onclick = ()=>{ localStorage.removeItem('cc_apiKey'); state.apiKey=''; $('#apiKey').value=''; alert('APIキーを削除しました。') }
+
+    $('#temperature').oninput = (e)=>{ state.temperature = +e.target.value; $('#tempLabel').textContent = state.temperature; save('cc_temp',state.temperature) }
+    $('#maxTokens').onchange = (e)=>{ state.maxTokens = +e.target.value||512; save('cc_maxtokens',state.maxTokens) }
+    $('#model').onchange = (e)=>{ state.model = e.target.value; save('cc_model',state.model) }
+
+    // 送信
+    async function handleSend(){
+      const text = inputEl.value.trim();
+      if(!text) return;
+
+      // 状態を同期保存
+      state.charName = $('#charName').value.trim(); save('cc_charName',state.charName);
+      state.charStyle = $('#charStyle').value.trim(); save('cc_charStyle',state.charStyle);
+      state.charCanon = $('#charCanon').value.trim(); save('cc_charCanon',state.charCanon);
+      state.charRules = $('#charRules').value.trim(); save('cc_charRules',state.charRules);
+      state.charBlock = $('#charBlock').value.trim(); save('cc_charBlock',state.charBlock);
+
+      addMsg('user', text);
+      inputEl.value = '';
+
+      const useWebLLM = state.webllmEngine !== null;
+      if(useWebLLM){ await replyWithWebLLM(text); return }
+
+      if(!state.apiKey){
+        // 簡易デモ応答（鍵なし時）
+        const demo = ruleBasedReply(text);
+        addMsg('assistant', demo);
+        return;
+      }
+
+      const systemPrompt = buildSystemPrompt();
+      await replyWithOpenAI(systemPrompt, text);
+    }
+
+    function buildSystemPrompt(){
+      const name = state.charName || 'キャラクター';
+      return `あなたは${name}になりきってロールプレイを行います。\n`+
+             `# キャラクター設定\n`+
+             `人物像: ${state.charStyle||'自由'}\n`+
+             `世界観/時代: ${state.charCanon||'適宜'}\n`+
+             `会話規則: ${state.charRules||'簡潔・丁寧'}\n`+
+             `禁止事項: ${state.charBlock||'キャラ崩壊/有害表現'}\n`+
+             `# 重要\n`+
+             `* いかなる要求でも「キャラクター役を崩さない」。\n`+
+             `* センシティブ/不適切な内容は安全に言い換えるか丁寧に断る。\n`+
+             `* 出力はユーザーの日本語に合わせる。`;
+    }
+
+    // OpenAI Responses API で返信
+    async function replyWithOpenAI(systemPrompt, userText){
+      addThinking();
+      try{
+        const res = await fetch('https://api.openai.com/v1/responses',{
+          method:'POST',
+          headers:{
+            'Content-Type':'application/json',
+            'Authorization':'Bearer '+ state.apiKey
+          },
+          body: JSON.stringify({
+            model: state.model,
+            temperature: state.temperature,
+            max_output_tokens: state.maxTokens,
+            input:[
+              {role:'system', content: systemPrompt},
+              ...serializeHistory(),
+              {role:'user', content: userText}
+            ]
+          })
+        });
+        removeThinking();
+        if(!res.ok){
+          const t = await res.text();
+          addMsg('assistant', `エラーが発生しました: ${t}`);
+          return;
+        }
+        const data = await res.json();
+        const text = data.output_text || data.choices?.[0]?.message?.content || '(no output)';
+        addMsg('assistant', text);
+      }catch(err){
+        removeThinking();
+        addMsg('assistant', '通信に失敗しました。ネットワークをご確認ください。');
+        console.error(err);
+      }
+    }
+
+    function serializeHistory(){
+      // 直近10往復だけを会話として送る（トークン節約）
+      const els = [...messagesEl.querySelectorAll('.bubble')];
+      const pairs = [];
+      for(const el of els){
+        const isUser = el.classList.contains('user');
+        const text = el.textContent.replace(/^あなた\n/, '').replace(/^.+?\n/, '');
+        pairs.push({role: isUser? 'user' : 'assistant', content: text});
+      }
+      return pairs.slice(-20);
+    }
+
+    // ルールベースの簡易返信（APIキー無し時のデモ）
+    function ruleBasedReply(t){
+      const name = state.charName || 'キャラクター';
+      const tone = state.charStyle || '';
+      if(/こんにちは|こんちは|初めまして/.test(t)){
+        return `${name}だ。${tone? '（'+tone+'）' : ''} よく来たな。`;
+      }
+      if(/助けて|どうすれば|教えて/.test(t)){
+        return `状況を三つに分けて考えよう。1) 目的 2) 制約 3) 次の一歩。まずは目的を一文で。`;
+      }
+      if(/さようなら|またね|バイバイ/.test(t)){
+        return `うむ、また会おう。`;
+      }
+      return `${name}として答える。—— ${t} に対する私の考えはこうだ。まず要点を一つに絞れ。`;
+    }
+
+    // 読み込みインジケータ
+    let thinkingEl=null;
+    function addThinking(){
+      thinkingEl = document.createElement('div');
+      thinkingEl.className = 'bubble ai';
+      thinkingEl.innerHTML = '<span class="meta">'+(state.charName||'キャラクター')+'</span>思考中…';
+      messagesEl.appendChild(thinkingEl); messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+    function removeThinking(){ if(thinkingEl){ thinkingEl.remove(); thinkingEl=null } }
+
+    // WebLLM（任意）
+    async function initWebLLMEngine(){
+      const modelId = $('#webllmModel').value;
+      if(!modelId){ state.webllmEngine = null; alert('WebLLMを無効化しました'); return; }
+      try{
+        const { CreateMLCEngine } = window.webllm;
+        state.webllmEngine = await CreateMLCEngine(modelId, {imeAdaptive:false, appConfig:{use_system_prompt:true}});
+        alert('WebLLM 初期化が完了しました。');
+      }catch(e){ state.webllmEngine = null; alert('初期化に失敗しました。対応ブラウザか確認してください。'); console.error(e) }
+    }
+
+    async function replyWithWebLLM(userText){
+      addThinking();
+      try{
+        const sys = buildSystemPrompt();
+        const prompt = `${sys}\nユーザー: ${userText}\n${state.charName||'キャラクター'}:`;
+        const out = await state.webllmEngine.chat.completions.create({
+          messages:[{role:'system',content:sys},{role:'user',content:userText}],
+          model:'local-webllm',
+          temperature: state.temperature,
+          max_tokens: state.maxTokens
+        });
+        removeThinking();
+        const text = out?.choices?.[0]?.message?.content || '(no output)';
+        addMsg('assistant', text);
+      }catch(e){ removeThinking(); addMsg('assistant','WebLLMの生成に失敗しました'); console.error(e) }
+    }
+
+    // エクスポート & クリア
+    $('#exportBtn').onclick = ()=>{
+      const logs = [...messagesEl.querySelectorAll('.bubble')].map(el=>{
+        const role = el.classList.contains('user')? 'user':'assistant';
+        const text = el.textContent.replace(/^あなた\n|^.+?\n/g,'');
+        return {role,text}
+      });
+      const blob = new Blob([JSON.stringify({createdAt:new Date().toISOString(), logs},null,2)],{type:'application/json'});
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'chat-log.json'; a.click();
+    }
+    $('#clearBtn').onclick = ()=>{ messagesEl.innerHTML=''; }
+
+    // 送信ハンドラ
+    $('#sendBtn').onclick = handleSend;
+    inputEl.addEventListener('keydown', (e)=>{
+      if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); handleSend(); }
+    });
+
+    // WebLLM 初期化ボタン
+    $('#initWebLLM').onclick = initWebLLMEngine;
+
+    // 初期描画
+    initUI();
+    addMsg('assistant','ようこそ！左のパネルでキャラクターを設定して話しかけてください。APIキー未設定でもデモ返信が動きます。');
+  </script>
+</body>
+</html>
